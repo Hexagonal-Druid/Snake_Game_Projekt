@@ -132,10 +132,12 @@ void ui_show_pause_menu(GameState* game) {
         case 1: // Начать заново
             // Устанавливаем флаг для перезапуска игры
             game->game_over = 1;
+            // НЕ устанавливаем save_highscore - перезапуск не должен сохранять рекорд
             break;
         case 2: // В главное меню
             // Устанавливаем флаг для выхода в главное меню
             game->game_over = 1;
+            // НЕ устанавливаем save_highscore - выход в меню не должен сохранять рекорд
             break;
         case -1: // Выход по 'q' - продолжаем игру
             break;
@@ -311,7 +313,6 @@ void ui_show_highscores(GameState* game) {
     delwin(hs_win);
 }
 
-// ОБНОВЛЯЕМ функцию game_over для работы с рекордами
 void ui_show_game_over(GameState* game) {
     WINDOW* game_over_win = newwin(15, 50, 
                                   (game->game_height - 15) / 2, 
@@ -339,7 +340,7 @@ void ui_show_game_over(GameState* game) {
     wattroff(game_over_win, A_BOLD | COLOR_PAIR(1));
     
     // Сообщение о рекорде
-    if (is_highscore) {
+    if (is_highscore && game->score > 0) {
         wattron(game_over_win, COLOR_PAIR(3) | A_BLINK);
         ui_draw_centered_text(game_over_win, 3, L"🎉 НОВЫЙ РЕКОРД! 🎉");
         wattroff(game_over_win, COLOR_PAIR(3) | A_BLINK);
@@ -364,25 +365,7 @@ void ui_show_game_over(GameState* game) {
     
     int selection = ui_get_menu_selection(game_over_win, options, option_count, 8);
     
-    // Если это рекорд, запрашиваем имя игрока
-    if (is_highscore && game->score > 0) {
-        HighScore new_score = {
-            .score = game->score,
-            .snake_length = game->snake->length,
-            .game_time = game->game_time,
-            .timestamp = time(NULL),
-            .game_mode = game->config.settings.game_mode
-        };
-        wcscpy(new_score.player_name, L"Игрок"); // Значение по умолчанию
-        
-        // Запрашиваем имя игрока
-        if (ui_enter_player_name(game, &new_score)) {
-            // Добавляем рекорд в таблицу
-            config_add_highscore(&game->config, &new_score);
-            // Сохраняем таблицу рекордов
-            config_save_highscores(&game->config, "highscores.cfg");
-        }
-    }
+    // УБИРАЕМ сохранение рекорда из этой функции - теперь это делается в main.c
     
     if (selection == 1) { // В главное меню
         game->game_over = 1;

@@ -11,6 +11,39 @@
 #include "config.h"
 #include "ui.h"
 
+// НОВАЯ ФУНКЦИЯ: Обработка сохранения рекорда
+void handle_highscore_saving(GameState* game) {
+    if (!game || !game->save_highscore || game->score <= 0) {
+        return;
+    }
+    
+    // Проверяем, является ли результат рекордом
+    int is_highscore = config_is_highscore(&game->config, game->score);
+    
+    if (is_highscore) {
+        HighScore new_score = {
+            .score = game->score,
+            .snake_length = game->snake->length,
+            .game_time = game->game_time,
+            .timestamp = time(NULL),
+            .game_mode = game->config.settings.game_mode
+        };
+        wcscpy(new_score.player_name, L"Игрок"); // Значение по умолчанию
+        
+        // Запрашиваем имя игрока
+        if (ui_enter_player_name(game, &new_score)) {
+            // Добавляем рекорд в таблицу
+            if (config_add_highscore(&game->config, &new_score)) {
+                // Сохраняем таблицу рекордов
+                config_save_highscores(&game->config, "highscores.cfg");
+            }
+        }
+    }
+    
+    // Сбрасываем флаг после обработки
+    game->save_highscore = 0;
+}
+
 int main() {
     setlocale(LC_ALL, "");
     srand(time(NULL));
@@ -47,7 +80,7 @@ int main() {
             return 1;
         }
 
-        // ЗАГРУЖАЕМ ТАБЛИЦУ РЕКОРДОВ
+        // Загружаем таблицу рекордов
         config_load_highscores(&game->config, "highscores.cfg");
 
         // Инициализация размеров и сетки
@@ -67,6 +100,9 @@ int main() {
 
         // Если пользователь выбрал "Выход" в главном меню, завершаем программу
         if (game->game_over) {
+            // Сохраняем настройки перед выходом
+            config_save(&game->config, "settings.cfg");
+            config_save_highscores(&game->config, "highscores.cfg");
             game_destroy(game);
             break;
         }
@@ -93,6 +129,7 @@ int main() {
         game->speed = game->config.settings.initial_speed;
         game->game_time = 0;
         game->last_update = 0;
+        game->save_highscore = 0; // Сбрасываем флаг сохранения
 
         // Генерация яблок
         game_generate_apples(game);
@@ -122,9 +159,11 @@ int main() {
             usleep(game->speed);
         }
 
+        // ОБРАБОТКА СОХРАНЕНИЯ РЕКОРДА ПЕРЕД ЛЮБЫМ ВЫХОДОМ ИЗ ИГРЫ
+        handle_highscore_saving(game);
+
         // Если игра завершилась (не по паузе и не по выходу), показываем экран завершения
         if (!game->game_over && game_session_active) {
-            // Сохранение рекорда (теперь делается внутри ui_show_game_over)
             // Показываем экран завершения игры
             ui_show_game_over(game);
             
@@ -137,7 +176,8 @@ int main() {
             }
         }
 
-        // СОХРАНЯЕМ ТАБЛИЦУ РЕКОРДОВ ПЕРЕД ВЫХОДОМ
+        // Сохраняем настройки и таблицу рекордов перед выходом из игровой сессии
+        config_save(&game->config, "settings.cfg");
         config_save_highscores(&game->config, "highscores.cfg");
 
         // Очищаем ресурсы игры перед следующим циклом

@@ -39,6 +39,9 @@ typedef struct {
     
     // Конфигурация
     GameConfig config;
+    
+    // Флаги для управления состоянием
+    int save_highscore;  // НОВОЕ: флаг для сохранения рекорда
 } GameState;
 
 // Объявления констант (extern)
