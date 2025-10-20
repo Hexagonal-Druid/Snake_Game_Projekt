@@ -84,7 +84,7 @@ void ui_show_main_menu(GameState* game) {
         switch (selection) {
             case 0: // Начать игру
                 delwin(menu_win);
-                return;
+                return; // Возвращаемся в игру
             case 1: // Настройки
                 ui_show_settings(game);
                 break;
@@ -92,7 +92,7 @@ void ui_show_main_menu(GameState* game) {
                 ui_show_highscores(game);
                 break;
             case 3: // Выход
-                game->game_over = 1;
+                game->game_over = 1; // Устанавливаем флаг выхода из программы
                 delwin(menu_win);
                 return;
             case -1: // Выход по 'q'
@@ -126,14 +126,17 @@ void ui_show_pause_menu(GameState* game) {
     
     switch (selection) {
         case 0: // Продолжить
+            // Ничего не делаем, просто продолжаем игру
             break;
         case 1: // Начать заново
-            game->game_over = 1; // Флаг для перезапуска
-            break;
-        case 2: // В главное меню
+            // Устанавливаем флаг для перезапуска игры
             game->game_over = 1;
             break;
-        case -1: // Выход по 'q'
+        case 2: // В главное меню
+            // Устанавливаем флаг для выхода в главное меню
+            game->game_over = 1;
+            break;
+        case -1: // Выход по 'q' - продолжаем игру
             break;
     }
     
@@ -173,11 +176,19 @@ void ui_show_game_over(GameState* game) {
     swprintf(length_text, 64, L"📏 Длина змейки: %d", game->snake->length);
     ui_draw_centered_text(game_over_win, 5, length_text);
     
+    // Время игры
+    int minutes = (int)game->game_time / 60;
+    int seconds = (int)game->game_time % 60;
+    wchar_t time_text[64];
+    swprintf(time_text, 64, L"⏱️  Время: %02d:%02d", minutes, seconds);
+    ui_draw_centered_text(game_over_win, 6, time_text);
+    
     int selection = ui_get_menu_selection(game_over_win, options, option_count, 8);
     
     if (selection == 1) { // В главное меню
         game->game_over = 1;
     }
+    // Если selection == 0 (Играть снова), ничего не делаем - игра перезапустится
     
     delwin(game_over_win);
 }

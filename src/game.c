@@ -30,13 +30,15 @@ static void game_apply_mode_settings(GameState* game) {
     }
 }
 
-// В game_create() добавляем вызов этой функции:
 GameState* game_create(void) {
     GameState* game = malloc(sizeof(GameState));
     if (!game) return NULL;
     
     // Инициализация нулями
     *game = (GameState){0};
+    
+    // Создаем файл настроек по умолчанию, если он не существует
+    config_create_default_if_missing("settings.cfg");
     
     // Загрузка конфигурации
     config_load(&game->config, "settings.cfg");

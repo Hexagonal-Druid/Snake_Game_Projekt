@@ -5,6 +5,20 @@
 #include <ctype.h>
 #include <wchar.h>
 
+// Функция для создания файла настроек по умолчанию, если он не существует
+void config_create_default_if_missing(const char* filename) {
+    FILE* file = fopen(filename, "r");
+    if (file) {
+        fclose(file);
+        return; // Файл существует
+    }
+    
+    // Создаем файл с настройками по умолчанию
+    GameConfig default_config;
+    config_set_defaults(&default_config);
+    config_save(&default_config, filename);
+}
+
 void config_set_defaults(GameConfig* config) {
     if (!config) return;
     

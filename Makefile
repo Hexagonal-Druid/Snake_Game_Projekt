@@ -17,4 +17,6 @@ $(SRCDIR)/%.o: $(SRCDIR)/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJS) $(TARGET) settings.cfg
+	rm -f $(OBJS) $(TARGET)
+
+# Не удаляем settings.cfg при очистке, так как это файл с настройками пользователя

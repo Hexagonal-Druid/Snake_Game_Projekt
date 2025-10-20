@@ -36,19 +36,17 @@ int main() {
     ui_show_loading_screen();
     usleep(800000); // Задержка для отображения экрана загрузки
 
-    // Создание состояния игры
-    GameState* game = game_create();
-    if (!game) {
-        endwin();
-        printf("Не удалось создать состояние игры!\n");
-        return 1;
-    }
-
-    int restart_game = 1;
+    int program_running = 1;
     
-    while (restart_game) {
-        restart_game = 0;
-        
+    while (program_running) {
+        // Создание состояния игры
+        GameState* game = game_create();
+        if (!game) {
+            endwin();
+            printf("Не удалось создать состояние игры!\n");
+            return 1;
+        }
+
         // Инициализация размеров и сетки
         game_init_sizes(game);
         game_init_grid(game);
@@ -64,15 +62,13 @@ int main() {
         // Показываем главное меню
         ui_show_main_menu(game);
 
-        // Если пользователь выбрал "Выход" в главном меню, то выходим
+        // Если пользователь выбрал "Выход" в главном меню, завершаем программу
         if (game->game_over) {
+            game_destroy(game);
             break;
         }
 
         // Инициализация змейки
-        if (game->snake) {
-            snake_destroy(game->snake);
-        }
         game->snake = snake_create(game->game_width / 2, game->game_height / 2, 
                                    game->config.settings.animate_snake);
         if (!game->snake) {
@@ -98,21 +94,24 @@ int main() {
         // Генерация яблок
         game_generate_apples(game);
 
+        int game_session_active = 1;
+        
         // Основной игровой цикл
-        while (!game->game_over) {
+        while (game_session_active && !game->game_over) {
             render_draw_all(game);
             game_handle_input(game);
             
             // Обработка паузы
             if (game->paused) {
                 ui_show_pause_menu(game);
-                // Если игра завершена (пользователь выбрал выход), выходим из цикла
+                
+                // Проверяем, не нужно ли выйти из игровой сессии
                 if (game->game_over) {
-                    // Если game_over = 1, но мы хотим перезапустить, устанавливаем флаг
-                    restart_game = 1;
-                    break;
+                    // Если game_over установлен в паузе, значит пользователь выбрал выход
+                    game_session_active = 0;
+                } else {
+                    game->paused = 0;
                 }
-                game->paused = 0;
                 continue;
             }
             
@@ -120,33 +119,39 @@ int main() {
             usleep(game->speed);
         }
 
-        // Если игра завершилась (не по паузе), показываем экран завершения
-        if (!restart_game && game->score > 0) {
+        // Если игра завершилась (не по паузе и не по выходу), показываем экран завершения
+        if (!game->game_over && game_session_active) {
             // Сохранение рекорда
-            HighScore new_score = {
-                .score = game->score,
-                .snake_length = game->snake->length,
-                .game_time = game->game_time,
-                .timestamp = time(NULL),
-                .game_mode = game->config.settings.game_mode
-            };
-            wcscpy(new_score.player_name, L"Игрок");
-            config_add_highscore(&game->config, &new_score);
-            config_save(&game->config, "settings.cfg");
+            if (game->score > 0) {
+                HighScore new_score = {
+                    .score = game->score,
+                    .snake_length = game->snake->length,
+                    .game_time = game->game_time,
+                    .timestamp = time(NULL),
+                    .game_mode = game->config.settings.game_mode
+                };
+                wcscpy(new_score.player_name, L"Игрок");
+                config_add_highscore(&game->config, &new_score);
+                config_save(&game->config, "settings.cfg");
+            }
 
             // Показываем экран завершения игры
             ui_show_game_over(game);
             
-            // Если пользователь выбрал "Играть снова", перезапускаем игру
-            if (!game->game_over) {
-                restart_game = 1;
+            // Если пользователь выбрал "В главное меню" в game_over, устанавливаем флаг
+            if (game->game_over) {
+                game_session_active = 0;
+            } else {
+                // Пользователь выбрал "Играть снова" - перезапускаем игру в этой же сессии
+                continue;
             }
         }
+
+        // Очищаем ресурсы игры перед следующим циклом
+        game_destroy(game);
     }
 
-    // Завершение
-    game_destroy(game);
+    // Завершение программы
     endwin();
-
     return 0;
 }
