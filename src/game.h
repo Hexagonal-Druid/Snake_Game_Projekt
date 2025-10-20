@@ -4,6 +4,7 @@
 #include <ncursesw/curses.h>
 #include "snake.h"
 #include "utils.h"
+#include "config.h"
 
 // Структура для игровой сетки
 typedef struct { 
@@ -14,11 +15,14 @@ typedef struct {
 // Основное состояние игры
 typedef struct {
     Snake* snake;
-    Position apple;
+    Position* apples;      // Массив яблок
+    int apple_count;
     int score;
     int game_over;
     int paused;
     int speed;
+    double game_time;
+    double last_update;
     
     // Окна ncurses
     WINDOW* game_win;
@@ -30,12 +34,11 @@ typedef struct {
     int info_width;
     int total_width;
     
-    // Настройки
-    int animate_colourful_snake;
-    int use_double_buffering;
-    
     // Игровая сетка
     CellBuffer** game_grid;
+    
+    // Конфигурация
+    GameConfig config;
 } GameState;
 
 // Объявления констант (extern)
@@ -48,7 +51,7 @@ void game_init_sizes(GameState* game);
 void game_init_colors(void);
 void game_init_grid(GameState* game);
 void game_free_grid(GameState* game);
-void game_generate_apple(GameState* game);
+void game_generate_apples(GameState* game);
 void game_handle_input(GameState* game);
 void game_update(GameState* game);
 void game_update_grid(GameState* game);

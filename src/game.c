@@ -3,6 +3,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <wchar.h>
+#include <string.h>
 
 // Глобальные константы
 const wchar_t* APPLE_SYMBOL = L"🍎";
@@ -14,11 +15,12 @@ GameState* game_create(void) {
     // Инициализация нулями
     *game = (GameState){0};
     
-    // Установка размеров по умолчанию
-    game->info_width = 20;
-    game->animate_colourful_snake = 0;
-    game->use_double_buffering = 1;
-    game->speed = 100000;
+    // Загрузка конфигурации
+    config_load(&game->config, "settings.cfg");
+    
+    // Применяем настройки из конфигурации
+    game->info_width = game->config.settings.info_width;
+    game->speed = game->config.settings.initial_speed;
     
     return game;
 }
@@ -27,6 +29,9 @@ void game_destroy(GameState* game) {
     if (game) {
         if (game->snake) {
             snake_destroy(game->snake);
+        }
+        if (game->apples) {
+            free(game->apples);
         }
         game_free_grid(game);
         if (game->game_win) {
@@ -46,6 +51,7 @@ void game_init_sizes(GameState* game) {
     getmaxyx(stdscr, max_y, max_x);
     
     game->total_width = max_x;
+    // Используем настройки из конфигурации, но адаптируем под размер терминала
     game->game_width = max_x < 80 ? max_x : max_x - game->info_width;
     game->game_height = max_y;
 }
@@ -76,25 +82,48 @@ void game_free_grid(GameState* game) {
     }
 }
 
-void game_generate_apple(GameState* game) {
+void game_generate_apples(GameState* game) {
     if (!game) return;
     
-    int valid = 0, attempts = 0;
-    while (!valid && attempts++ < 100) {
-        game->apple.x = rand() % (game->game_width - 1);
-        game->apple.y = rand() % game->game_height;
+    while (game->apple_count < game->config.settings.max_apples) {
+        Position new_apple;
+        int valid = 0;
+        int attempts = 0;
         
-        valid = 1;
-        // Проверка, что яблоко не на змейке
-        if (snake_check_collision(game->snake, game->apple.x, game->apple.y) ||
-            snake_check_collision(game->snake, game->apple.x + 1, game->apple.y)) {
-            valid = 0;
+        while (!valid && attempts++ < 100) {
+            new_apple.x = rand() % (game->game_width - 1);
+            new_apple.y = rand() % game->game_height;
+            
+            valid = 1;
+            
+            // Проверка, что яблоко не на змейке
+            if (snake_check_collision(game->snake, new_apple.x, new_apple.y) ||
+                snake_check_collision(game->snake, new_apple.x + 1, new_apple.y)) {
+                valid = 0;
+                continue;
+            }
+            
+            // Проверка, что яблоко не на другом яблоке
+            for (int i = 0; i < game->apple_count; i++) {
+                if ((new_apple.x == game->apples[i].x || new_apple.x == game->apples[i].x + 1) &&
+                    new_apple.y == game->apples[i].y) {
+                    valid = 0;
+                    break;
+                }
+            }
         }
-    }
-    
-    if (!valid) {
-        game->apple.x = game->game_width / 2;
-        game->apple.y = game->game_height / 2;
+        
+        if (valid) {
+            // Выделяем память для нового яблока
+            Position* new_apples = realloc(game->apples, (game->apple_count + 1) * sizeof(Position));
+            if (new_apples) {
+                game->apples = new_apples;
+                game->apples[game->apple_count] = new_apple;
+                game->apple_count++;
+            }
+        } else {
+            break; // Не удалось найти валидную позицию
+        }
     }
 }
 
@@ -127,23 +156,54 @@ void game_handle_input(GameState* game) {
 void game_update(GameState* game) {
     if (!game || game->paused || game->game_over) return;
     
-    // Движение змейки
-    if (snake_move(game->snake, game->game_width, game->game_height)) {
-        // Проверка столкновения с яблоком
-        Position head = snake_get_head_position(game->snake);
-        if ((head.x == game->apple.x || head.x == game->apple.x + 1) && 
-            head.y == game->apple.y) {
-            game->score += 10;
-            snake_grow(game->snake);
-            game_generate_apple(game);
-            
-            // Увеличение скорости каждые 5 яблок
-            if (game->snake->length % 5 == 0 && game->speed > 20000) {
-                game->speed -= 5000;
+    // Обновление времени игры
+    double current_time = get_current_time_seconds();
+    if (game->last_update == 0) {
+        game->last_update = current_time;
+    }
+    game->game_time += current_time - game->last_update;
+    game->last_update = current_time;
+    
+    // Движение змейки с учетом режимов столкновений
+    if (snake_move(game->snake, game->game_width, game->game_height, 
+                   game->config.settings.wall_collision, 
+                   game->config.settings.body_collision)) {
+        
+        // Проверка столкновения с яблоками
+        for (int i = 0; i < game->apple_count; i++) {
+            Position head = snake_get_head_position(game->snake);
+            if ((head.x == game->apples[i].x || head.x == game->apples[i].x + 1) && 
+                head.y == game->apples[i].y) {
+                game->score += 10;
+                
+                // Рост змейки
+                for (int g = 0; g < game->config.settings.growth_per_apple; g++) {
+                    snake_grow(game->snake);
+                }
+                
+                // Удаление съеденного яблока
+                for (int j = i; j < game->apple_count - 1; j++) {
+                    game->apples[j] = game->apples[j + 1];
+                }
+                game->apple_count--;
+                
+                // Увеличение скорости
+                if (game->snake->length % 5 == 0 && game->speed > 20000) {
+                    game->speed -= game->config.settings.speed_increment;
+                }
+                break;
             }
         }
         
+        // Генерация новых яблок при необходимости
+        if (game->apple_count < game->config.settings.max_apples) {
+            game_generate_apples(game);
+        }
+        
         game_update_snake_graphics(game);
+    } else {
+        // Столкновение привело к завершению игры
+        game->game_over = 1;
     }
 }
 
@@ -194,6 +254,7 @@ void game_update_grid(GameState* game) {
     }
 }
 
+// ИСПРАВЛЕННАЯ ФУНКЦИЯ - используем настройки из config
 void game_update_snake_graphics(GameState* game) {
     if (!game || !game->snake || game->snake->length < 1) return;
     
@@ -202,7 +263,8 @@ void game_update_snake_graphics(GameState* game) {
     // Обновление головы
     game->snake->segments[game->snake->head].symbol[0] = *SNAKE_HEAD_SYMBOLS[game->snake->direction];
     
-    if (game->animate_colourful_snake) {
+    // Используем настройки анимации из конфигурации
+    if (game->config.settings.animate_snake) {
         for (int i = 0; i < game->snake->length; i++) {
             int idx = (game->snake->tail + i) % game->snake->capacity;
             game->snake->segments[idx].color_pair = (i % 8) + 1;

@@ -25,7 +25,8 @@ typedef struct {
 Snake* snake_create(int start_x, int start_y);
 void snake_destroy(Snake* snake);
 void snake_set_direction(Snake* snake, Direction new_direction);
-int snake_move(Snake* snake, int game_width, int game_height);
+int snake_move(Snake* snake, int game_width, int game_height, 
+               CollisionBehavior wall_behavior, CollisionBehavior body_behavior);
 void snake_grow(Snake* snake);
 int snake_check_collision(const Snake* snake, int x, int y);
 Position snake_get_head_position(const Snake* snake);

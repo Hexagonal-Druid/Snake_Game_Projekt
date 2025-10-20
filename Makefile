@@ -1,8 +1,8 @@
 CC = gcc
-CFLAGS = -D_XOPEN_SOURCE=700 -O3 -Wall -Wextra -std=c99
+CFLAGS = -D_XOPEN_SOURCE=700 -O0 -ggdb -Wall -Wextra -std=c99
 LIBS = -lncursesw
 SRCDIR = src
-SOURCES = $(SRCDIR)/main.c $(SRCDIR)/utils.c $(SRCDIR)/snake.c $(SRCDIR)/game.c $(SRCDIR)/render.c
+SOURCES = $(SRCDIR)/main.c $(SRCDIR)/utils.c $(SRCDIR)/snake.c $(SRCDIR)/game.c $(SRCDIR)/render.c $(SRCDIR)/config.c
 OBJS = $(SOURCES:.c=.o)
 TARGET = snake_game
 
@@ -17,4 +17,4 @@ $(SRCDIR)/%.o: $(SRCDIR)/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJS) $(TARGET) settings.cfg

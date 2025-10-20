@@ -4,8 +4,11 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#include <string.h>
+#include <wchar.h>
 #include "game.h"
 #include "render.h"
+#include "config.h"
 
 int main() {
     setlocale(LC_ALL, "");
@@ -46,7 +49,7 @@ int main() {
         game->info_win = NULL;
     }
 
-    // Инициализация змейки и яблока
+    // Инициализация змейки
     game->snake = snake_create(game->game_width / 2, game->game_height / 2);
     if (!game->snake) {
         game_destroy(game);
@@ -55,7 +58,8 @@ int main() {
         return 1;
     }
 
-    game_generate_apple(game);
+    // Генерация яблок
+    game_generate_apples(game);
 
     // Основной игровой цикл
     while (!game->game_over) {
@@ -63,6 +67,21 @@ int main() {
         game_handle_input(game);
         game_update(game);
         usleep(game->speed);
+    }
+
+    // Сохранение рекорда если он достаточно высокий
+    if (game->score > 0) {
+        HighScore new_score = {
+            .score = game->score,
+            .snake_length = game->snake->length,
+            .game_time = game->game_time,
+            .timestamp = time(NULL)
+        };
+        // Используем wcscpy для широких строк
+        wcscpy(new_score.player_name, L"Игрок"); // В будущем можно запросить имя
+        
+        config_add_highscore(&game->config, &new_score);
+        config_save(&game->config, "settings.cfg");
     }
 
     // Завершение

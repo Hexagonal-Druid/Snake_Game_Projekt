@@ -87,11 +87,14 @@ void render_draw_snake(const GameState* game) {
     }
 }
 
-void render_draw_apple(const GameState* game) {
+// ИСПРАВЛЕННАЯ ФУНКЦИЯ - отрисовываем все яблоки
+void render_draw_apples(const GameState* game) {
     if (!game || !game->game_win) return;
 
     wattron(game->game_win, COLOR_PAIR(10) | A_BOLD);
-    mvwaddwstr(game->game_win, game->apple.y, game->apple.x, APPLE_SYMBOL);
+    for (int i = 0; i < game->apple_count; i++) {
+        mvwaddwstr(game->game_win, game->apples[i].y, game->apples[i].x, APPLE_SYMBOL);
+    }
     wattroff(game->game_win, COLOR_PAIR(10) | A_BOLD);
 }
 
@@ -106,9 +109,10 @@ void render_draw_all(const GameState* game) {
     render_draw_borders(game);
     render_draw_info_panel(game);
     render_draw_snake(game);
-    render_draw_apple(game);
+    render_draw_apples(game); // Используем исправленную функцию
 
-    if (game->use_double_buffering) {
+    // Используем настройки двойной буферизации из конфигурации
+    if (game->config.settings.double_buffering) {
         wnoutrefresh(game->game_win);
         if (game->info_win) {
             wnoutrefresh(game->info_win);

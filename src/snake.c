@@ -18,7 +18,7 @@ Snake* snake_create(int start_x, int start_y) {
     
     // Инициализация начальных сегментов
     for (int i = 0; i < 3; i++) {
-        snake->segments[i].pos = (Position){start_x - i, start_y};
+        snake->segments[i].pos = (Position){start_x - 2 + i, start_y};
         snake->segments[i].symbol[0] = L'●';
         snake->segments[i].symbol[1] = L'\0';
         snake->segments[i].color_pair = (i % 8) + 1;
@@ -53,7 +53,9 @@ void snake_set_direction(Snake* snake, Direction new_direction) {
     snake->direction = new_direction;
 }
 
-int snake_move(Snake* snake, int game_width, int game_height) {
+// ОБНОВЛЕННАЯ ФУНКЦИЯ - добавлены параметры поведения при столкновениях
+int snake_move(Snake* snake, int game_width, int game_height,
+               CollisionBehavior wall_behavior, CollisionBehavior body_behavior) {
     if (!snake || snake->length == 0) return 0;
     
     Position new_head = snake_get_head_position(snake);
@@ -66,11 +68,67 @@ int snake_move(Snake* snake, int game_width, int game_height) {
         case DIR_DOWN:  new_head.y++; break;
     }
     
-    // Телепортация через границы (базовое поведение)
-    if (new_head.x < 0) new_head.x = game_width - 1;
-    if (new_head.x >= game_width) new_head.x = 0;
-    if (new_head.y < 0) new_head.y = game_height - 1;
-    if (new_head.y >= game_height) new_head.y = 0;
+    // Обработка столкновения со стенами
+    if (new_head.x < 0 || new_head.x >= game_width || 
+        new_head.y < 0 || new_head.y >= game_height) {
+        
+        switch (wall_behavior) {
+            case COLLISION_STOP:
+                return 0; // Движение невозможно
+                
+            case COLLISION_TELEPORT:
+                // Телепортация через границы
+                if (new_head.x < 0) new_head.x = game_width - 1;
+                else if (new_head.x >= game_width) new_head.x = 0;
+                if (new_head.y < 0) new_head.y = game_height - 1;
+                else if (new_head.y >= game_height) new_head.y = 0;
+                break;
+                
+            case COLLISION_CUT:
+                // Обрезка хвоста при выходе за границы
+                // В этой простой реализации просто телепортируем
+                if (new_head.x < 0) new_head.x = game_width - 1;
+                else if (new_head.x >= game_width) new_head.x = 0;
+                if (new_head.y < 0) new_head.y = game_height - 1;
+                else if (new_head.y >= game_height) new_head.y = 0;
+                break;
+                
+            case COLLISION_PASS:
+                // Прохождение сквозь стены - ничего не делаем
+                break;
+        }
+    }
+    
+    // Обработка столкновения с телом
+    if (snake_check_collision(snake, new_head.x, new_head.y)) {
+        switch (body_behavior) {
+            case COLLISION_STOP:
+                return 0; // Столкновение с телом - конец игры
+                
+            case COLLISION_TELEPORT:
+                // Для тела телепортация не имеет смысла, поэтому стоп
+                return 0;
+                
+            case COLLISION_CUT:
+                // Обрезка тела - находим точку столкновения и обрезаем
+                for (int i = 0; i < snake->length; i++) {
+                    int idx = (snake->tail + i) % snake->capacity;
+                    Position pos = snake->segments[idx].pos;
+                    if (pos.x == new_head.x && pos.y == new_head.y) {
+                        // Обрезаем до этой точки
+                        snake->tail = (idx + 1) % snake->capacity;
+                        snake->length = snake->length - i - 1;
+                        if (snake->length < 1) return 0; // Вся змейка срезана
+                        break;
+                    }
+                }
+                break;
+                
+            case COLLISION_PASS:
+                // Прохождение сквозь тело - ничего не делаем
+                break;
+        }
+    }
     
     // Расширение массива при необходимости
     if (snake->length >= snake->capacity) {
