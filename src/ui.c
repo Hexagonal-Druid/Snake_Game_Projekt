@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <ctype.h>
 
 void ui_draw_centered_text(WINDOW* win, int y, const wchar_t* text) {
     int width = getmaxx(win);
@@ -143,6 +144,174 @@ void ui_show_pause_menu(GameState* game) {
     delwin(pause_win);
 }
 
+// НОВАЯ ФУНКЦИЯ: Ввод имени игрока
+int ui_enter_player_name(GameState* game, HighScore* highscore) {
+    WINDOW* name_win = newwin(10, 50, 
+                             (game->game_height - 10) / 2, 
+                             (game->game_width - 50) / 2);
+    keypad(name_win, TRUE);
+    echo(); // Включаем отображение ввода
+    
+    const wchar_t* title = L"🏆 НОВЫЙ РЕКОРД!";
+    const wchar_t* prompt = L"Введите ваше имя:";
+    
+    wchar_t input_buffer[32] = L"";
+    int cursor_pos = 0;
+    int ch;
+    
+    while (1) {
+        werase(name_win);
+        box(name_win, 0, 0);
+        
+        // Заголовок
+        wattron(name_win, A_BOLD | COLOR_PAIR(3));
+        ui_draw_centered_text(name_win, 1, title);
+        wattroff(name_win, A_BOLD | COLOR_PAIR(3));
+        
+        // Информация о рекорде
+        wchar_t score_text[64];
+        swprintf(score_text, 64, L"Ваш счёт: %d", highscore->score);
+        ui_draw_centered_text(name_win, 2, score_text);
+        
+        // Подсказка
+        wattron(name_win, COLOR_PAIR(4));
+        ui_draw_centered_text(name_win, 4, prompt);
+        wattroff(name_win, COLOR_PAIR(4));
+        
+        // Поле ввода
+        wattron(name_win, A_REVERSE);
+        for (int i = 0; i < 30; i++) {
+            if (i < cursor_pos && i < wcslen(input_buffer)) {
+                mvwaddch(name_win, 6, 10 + i, input_buffer[i]);
+            } else {
+                mvwaddch(name_win, 6, 10 + i, ' ');
+            }
+        }
+        wattroff(name_win, A_REVERSE);
+        
+        // Курсор
+        wmove(name_win, 6, 10 + cursor_pos);
+        
+        // Подсказка по управлению
+        wattron(name_win, COLOR_PAIR(8));
+        ui_draw_centered_text(name_win, 8, L"Enter - подтвердить, Esc - отмена");
+        wattroff(name_win, COLOR_PAIR(8));
+        
+        wrefresh(name_win);
+        
+        ch = wgetch(name_win);
+        
+        if (ch == 10) { // Enter
+            if (wcslen(input_buffer) > 0) {
+                wcscpy(highscore->player_name, input_buffer);
+                noecho();
+                delwin(name_win);
+                return 1;
+            }
+        } else if (ch == 27) { // Esc
+            noecho();
+            delwin(name_win);
+            return 0;
+        } else if (ch == KEY_BACKSPACE || ch == 127) {
+            if (cursor_pos > 0) {
+                cursor_pos--;
+                for (int i = cursor_pos; i < 31; i++) {
+                    input_buffer[i] = input_buffer[i + 1];
+                }
+            }
+        } else if (ch >= 32 && ch <= 126) { // Печатные ASCII символы
+            if (cursor_pos < 30) {
+                // Конвертируем char в wchar_t
+                char c = (char)ch;
+                wchar_t wc;
+                mbtowc(&wc, &c, 1);
+                input_buffer[cursor_pos] = wc;
+                cursor_pos++;
+                input_buffer[cursor_pos] = L'\0';
+            }
+        } else if (ch >= 1024) { // Возможно, широкие символы
+            if (cursor_pos < 30) {
+                input_buffer[cursor_pos] = (wchar_t)ch;
+                cursor_pos++;
+                input_buffer[cursor_pos] = L'\0';
+            }
+        }
+    }
+}
+
+// ОБНОВЛЯЕМ функцию отображения таблицы рекордов
+void ui_show_highscores(GameState* game) {
+    WINDOW* hs_win = newwin(game->game_height, game->game_width, 0, 0);
+    keypad(hs_win, TRUE);
+    
+    const wchar_t* title = L"🏆 ТАБЛИЦА РЕКОРДОВ";
+    
+    box(hs_win, 0, 0);
+    wattron(hs_win, A_BOLD | COLOR_PAIR(3));
+    ui_draw_centered_text(hs_win, 1, title);
+    wattroff(hs_win, A_BOLD | COLOR_PAIR(3));
+    
+    // Заголовки колонок
+    wattron(hs_win, A_BOLD);
+    mvwaddwstr(hs_win, 3, 2, L"№");
+    mvwaddwstr(hs_win, 3, 6, L"Имя");
+    mvwaddwstr(hs_win, 3, 20, L"Счёт");
+    mvwaddwstr(hs_win, 3, 28, L"Длина");
+    mvwaddwstr(hs_win, 3, 36, L"Время");
+    mvwaddwstr(hs_win, 3, 46, L"Режим");
+    wattroff(hs_win, A_BOLD);
+    
+    // Разделитель
+    for (int x = 2; x < game->game_width - 2; x++) {
+        mvwaddch(hs_win, 4, x, '-');
+    }
+    
+    // Данные рекордов
+    for (int i = 0; i < game->config.highscore_count; i++) {
+        HighScore* hs = &game->config.highscores[i];
+        int row = 5 + i;
+        
+        // Номер (подсвечиваем текущий игрока)
+        if (i < 3) {
+            wattron(hs_win, COLOR_PAIR(3)); // Золото, серебро, бронза
+        }
+        mvwprintw(hs_win, row, 2, "%d.", i + 1);
+        if (i < 3) {
+            wattroff(hs_win, COLOR_PAIR(3));
+        }
+        
+        // Имя
+        mvwaddwstr(hs_win, row, 6, hs->player_name);
+        
+        // Счёт
+        mvwprintw(hs_win, row, 20, "%d", hs->score);
+        
+        // Длина
+        mvwprintw(hs_win, row, 28, "%d", hs->snake_length);
+        
+        // Время (минуты:секунды)
+        int minutes = (int)hs->game_time / 60;
+        int seconds = (int)hs->game_time % 60;
+        mvwprintw(hs_win, row, 36, "%02d:%02d", minutes, seconds);
+        
+        // Режим
+        const wchar_t* mode_name = config_get_mode_name(hs->game_mode);
+        mvwaddwstr(hs_win, row, 46, mode_name);
+    }
+    
+    // Если нет рекордов
+    if (game->config.highscore_count == 0) {
+        ui_draw_centered_text(hs_win, 7, L"Пока нет рекордов!");
+        ui_draw_centered_text(hs_win, 8, L"Сыграйте игру, чтобы установить первый рекорд!");
+    }
+    
+    ui_draw_centered_text(hs_win, game->game_height - 2, L"Нажмите любую клавишу для возврата");
+    wgetch(hs_win);
+    
+    delwin(hs_win);
+}
+
+// ОБНОВЛЯЕМ функцию game_over для работы с рекордами
 void ui_show_game_over(GameState* game) {
     WINDOW* game_over_win = newwin(15, 50, 
                                   (game->game_height - 15) / 2, 
@@ -152,6 +321,9 @@ void ui_show_game_over(GameState* game) {
     const wchar_t* title = L"💀 ИГРА ОКОНЧЕНА";
     wchar_t score_text[64];
     swprintf(score_text, 64, L"🏆 Ваш счёт: %d", game->score);
+    
+    // Проверяем, является ли результат рекордом
+    int is_highscore = config_is_highscore(&game->config, game->score);
     
     const wchar_t* options[] = {
         L"🔁 Играть снова",
@@ -165,6 +337,13 @@ void ui_show_game_over(GameState* game) {
     wattron(game_over_win, A_BOLD | COLOR_PAIR(1));
     ui_draw_centered_text(game_over_win, 2, title);
     wattroff(game_over_win, A_BOLD | COLOR_PAIR(1));
+    
+    // Сообщение о рекорде
+    if (is_highscore) {
+        wattron(game_over_win, COLOR_PAIR(3) | A_BLINK);
+        ui_draw_centered_text(game_over_win, 3, L"🎉 НОВЫЙ РЕКОРД! 🎉");
+        wattroff(game_over_win, COLOR_PAIR(3) | A_BLINK);
+    }
     
     // Счёт
     wattron(game_over_win, COLOR_PAIR(3));
@@ -185,64 +364,32 @@ void ui_show_game_over(GameState* game) {
     
     int selection = ui_get_menu_selection(game_over_win, options, option_count, 8);
     
+    // Если это рекорд, запрашиваем имя игрока
+    if (is_highscore && game->score > 0) {
+        HighScore new_score = {
+            .score = game->score,
+            .snake_length = game->snake->length,
+            .game_time = game->game_time,
+            .timestamp = time(NULL),
+            .game_mode = game->config.settings.game_mode
+        };
+        wcscpy(new_score.player_name, L"Игрок"); // Значение по умолчанию
+        
+        // Запрашиваем имя игрока
+        if (ui_enter_player_name(game, &new_score)) {
+            // Добавляем рекорд в таблицу
+            config_add_highscore(&game->config, &new_score);
+            // Сохраняем таблицу рекордов
+            config_save_highscores(&game->config, "highscores.cfg");
+        }
+    }
+    
     if (selection == 1) { // В главное меню
         game->game_over = 1;
     }
     // Если selection == 0 (Играть снова), ничего не делаем - игра перезапустится
     
     delwin(game_over_win);
-}
-
-void ui_show_highscores(GameState* game) {
-    WINDOW* hs_win = newwin(game->game_height, game->game_width, 0, 0);
-    keypad(hs_win, TRUE);
-    
-    const wchar_t* title = L"🏆 ТАБЛИЦА РЕКОРДОВ";
-    
-    box(hs_win, 0, 0);
-    wattron(hs_win, A_BOLD | COLOR_PAIR(3));
-    ui_draw_centered_text(hs_win, 1, title);
-    wattroff(hs_win, A_BOLD | COLOR_PAIR(3));
-    
-    // Заголовки колонок
-    wattron(hs_win, A_BOLD);
-    mvwaddwstr(hs_win, 3, 2, L"№");
-    mvwaddwstr(hs_win, 3, 6, L"Имя");
-    mvwaddwstr(hs_win, 3, 20, L"Счёт");
-    mvwaddwstr(hs_win, 3, 28, L"Длина");
-    mvwaddwstr(hs_win, 3, 36, L"Режим");
-    wattroff(hs_win, A_BOLD);
-    
-    // Данные рекордов
-    for (int i = 0; i < game->config.highscore_count; i++) {
-        HighScore* hs = &game->config.highscores[i];
-        
-        // Номер
-        mvwprintw(hs_win, 5 + i, 2, "%d.", i + 1);
-        
-        // Имя
-        mvwaddwstr(hs_win, 5 + i, 6, hs->player_name);
-        
-        // Счёт
-        mvwprintw(hs_win, 5 + i, 20, "%d", hs->score);
-        
-        // Длина
-        mvwprintw(hs_win, 5 + i, 28, "%d", hs->snake_length);
-        
-        // Режим
-        const wchar_t* mode_name = config_get_mode_name(hs->game_mode);
-        mvwaddwstr(hs_win, 5 + i, 36, mode_name);
-    }
-    
-    // Если нет рекордов
-    if (game->config.highscore_count == 0) {
-        ui_draw_centered_text(hs_win, 5, L"Пока нет рекордов!");
-    }
-    
-    ui_draw_centered_text(hs_win, game->game_height - 2, L"Нажмите любую клавишу для возврата");
-    wgetch(hs_win);
-    
-    delwin(hs_win);
 }
 
 void ui_show_settings(GameState* game) {

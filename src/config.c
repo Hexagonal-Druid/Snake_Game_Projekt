@@ -4,6 +4,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <wchar.h>
+#include <time.h>
 
 // Добавляем функцию создания файла настроек по умолчанию
 void config_create_default_if_missing(const char* filename) {
@@ -150,9 +151,136 @@ int config_save(const GameConfig* config, const char* filename) {
     return 1;
 }
 
+// НОВАЯ ФУНКЦИЯ: Загрузка таблицы рекордов из файла
+int config_load_highscores(GameConfig* config, const char* filename) {
+    if (!config) return 0;
+    
+    FILE* file = fopen(filename, "r");
+    if (!file) {
+        return 0; // Файл не существует
+    }
+    
+    char line[256];
+    config->highscore_count = 0;
+    
+    while (fgets(line, sizeof(line), file) && config->highscore_count < 10) {
+        // Удаляем символы перевода строки
+        line[strcspn(line, "\r\n")] = '\0';
+        
+        // Пропускаем пустые строки и комментарии
+        if (line[0] == '\0' || line[0] == '#') {
+            continue;
+        }
+        
+        HighScore* hs = &config->highscores[config->highscore_count];
+        
+        // Парсим строку в формате: имя:счёт:длина:время:timestamp:режим
+        char* token = strtok(line, ":");
+        if (token) {
+            // Конвертируем имя из UTF-8 в wchar_t
+            size_t len = mbstowcs(hs->player_name, token, sizeof(hs->player_name)/sizeof(wchar_t) - 1);
+            if (len == (size_t)-1) {
+                // Если конвертация не удалась, используем имя по умолчанию
+                wcscpy(hs->player_name, L"Игрок");
+            } else {
+                hs->player_name[len] = L'\0';
+            }
+        }
+        
+        token = strtok(NULL, ":");
+        if (token) hs->score = atoi(token);
+        
+        token = strtok(NULL, ":");
+        if (token) hs->snake_length = atoi(token);
+        
+        token = strtok(NULL, ":");
+        if (token) hs->game_time = atof(token);
+        
+        token = strtok(NULL, ":");
+        if (token) hs->timestamp = (time_t)atol(token);
+        
+        token = strtok(NULL, ":");
+        if (token) hs->game_mode = atoi(token);
+        
+        config->highscore_count++;
+    }
+    
+    fclose(file);
+    
+    // Сортируем рекорды после загрузки
+    config_sort_highscores(config);
+    
+    return 1;
+}
+
+// НОВАЯ ФУНКЦИЯ: Сохранение таблицы рекордов в файл
+int config_save_highscores(const GameConfig* config, const char* filename) {
+    if (!config) return 0;
+    
+    FILE* file = fopen(filename, "w");
+    if (!file) {
+        return 0;
+    }
+    
+    fprintf(file, "# Таблица рекордов игры Змейка\n");
+    fprintf(file, "# Формат: имя:счёт:длина_змейки:время_игры:timestamp:режим_игры\n");
+    
+    for (int i = 0; i < config->highscore_count; i++) {
+        const HighScore* hs = &config->highscores[i];
+        
+        // Конвертируем имя из wchar_t в UTF-8
+        char name_utf8[128];
+        size_t len = wcstombs(name_utf8, hs->player_name, sizeof(name_utf8) - 1);
+        if (len == (size_t)-1) {
+            strcpy(name_utf8, "Игрок");
+        } else {
+            name_utf8[len] = '\0';
+        }
+        
+        fprintf(file, "%s:%d:%d:%.2f:%ld:%d\n", 
+                name_utf8, 
+                hs->score, 
+                hs->snake_length, 
+                hs->game_time, 
+                (long)hs->timestamp, 
+                hs->game_mode);
+    }
+    
+    fclose(file);
+    return 1;
+}
+
+// НОВАЯ ФУНКЦИЯ: Проверка, является ли результат рекордом
+int config_is_highscore(const GameConfig* config, int score) {
+    if (!config) return 0;
+    
+    // Если таблица рекордов не заполнена, любой результат - рекорд
+    if (config->highscore_count < 10) {
+        return 1;
+    }
+    
+    // Ищем наихудший рекорд
+    int min_score = config->highscores[0].score;
+    for (int i = 1; i < config->highscore_count; i++) {
+        if (config->highscores[i].score < min_score) {
+            min_score = config->highscores[i].score;
+        }
+    }
+    
+    return score > min_score;
+}
+
+// ОБНОВЛЯЕМ функцию config_add_highscore для проверки на дубликаты
 int config_add_highscore(GameConfig* config, const HighScore* score) {
     if (!config || !score) {
         return 0;
+    }
+    
+    // Проверяем, не является ли этот результат уже в таблице (по времени)
+    for (int i = 0; i < config->highscore_count; i++) {
+        if (config->highscores[i].timestamp == score->timestamp) {
+            return 0; // Дубликат
+        }
     }
     
     // Если таблица рекордов не заполнена, просто добавляем

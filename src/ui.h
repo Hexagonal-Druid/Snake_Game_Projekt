@@ -25,4 +25,7 @@ void ui_show_loading_screen(void);
 void ui_draw_centered_text(WINDOW* win, int y, const wchar_t* text);
 int ui_get_menu_selection(WINDOW* win, const wchar_t** options, int option_count, int start_y);
 
+// НОВАЯ ФУНКЦИЯ: Ввод имени игрока
+int ui_enter_player_name(GameState* game, HighScore* highscore);
+
 #endif

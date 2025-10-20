@@ -47,6 +47,9 @@ int main() {
             return 1;
         }
 
+        // ЗАГРУЖАЕМ ТАБЛИЦУ РЕКОРДОВ
+        config_load_highscores(&game->config, "highscores.cfg");
+
         // Инициализация размеров и сетки
         game_init_sizes(game);
         game_init_grid(game);
@@ -121,20 +124,7 @@ int main() {
 
         // Если игра завершилась (не по паузе и не по выходу), показываем экран завершения
         if (!game->game_over && game_session_active) {
-            // Сохранение рекорда
-            if (game->score > 0) {
-                HighScore new_score = {
-                    .score = game->score,
-                    .snake_length = game->snake->length,
-                    .game_time = game->game_time,
-                    .timestamp = time(NULL),
-                    .game_mode = game->config.settings.game_mode
-                };
-                wcscpy(new_score.player_name, L"Игрок");
-                config_add_highscore(&game->config, &new_score);
-                config_save(&game->config, "settings.cfg");
-            }
-
+            // Сохранение рекорда (теперь делается внутри ui_show_game_over)
             // Показываем экран завершения игры
             ui_show_game_over(game);
             
@@ -146,6 +136,9 @@ int main() {
                 continue;
             }
         }
+
+        // СОХРАНЯЕМ ТАБЛИЦУ РЕКОРДОВ ПЕРЕД ВЫХОДОМ
+        config_save_highscores(&game->config, "highscores.cfg");
 
         // Очищаем ресурсы игры перед следующим циклом
         game_destroy(game);

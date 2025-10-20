@@ -13,10 +13,10 @@ typedef enum {
 
 // Настройки игры
 typedef struct {
-    // Режим игры (теперь только для информации, не влияет на поведение)
+    // Режим игры
     GameMode game_mode;
     
-    // Поведение при столкновениях (основные настройки)
+    // Поведение при столкновениях
     CollisionBehavior wall_collision;
     CollisionBehavior body_collision;
     
@@ -58,9 +58,14 @@ typedef struct {
 int config_load(GameConfig* config, const char* filename);
 int config_save(const GameConfig* config, const char* filename);
 void config_set_defaults(GameConfig* config);
-void config_create_default_if_missing(const char* filename); // ДОБАВЛЕНО
+void config_create_default_if_missing(const char* filename);
 int config_add_highscore(GameConfig* config, const HighScore* score);
 void config_sort_highscores(GameConfig* config);
 const wchar_t* config_get_mode_name(GameMode mode);
+
+// Функции для работы с таблицей рекордов
+int config_load_highscores(GameConfig* config, const char* filename);
+int config_save_highscores(const GameConfig* config, const char* filename);
+int config_is_highscore(const GameConfig* config, int score);
 
 #endif
