@@ -3,9 +3,20 @@
 
 #include "utils.h"
 
+// Режимы игры
+typedef enum {
+    MODE_CLASSIC,      // Классическая змейка
+    MODE_CUT_TAIL,     // С обрезкой хвоста
+    MODE_THROUGH_WALLS,// Сквозь стены
+    MODE_THROUGH_BODY  // Сквозь тело
+} GameMode;
+
 // Настройки игры
 typedef struct {
-    // Поведение при столкновениях
+    // Режим игры
+    GameMode game_mode;
+    
+    // Поведение при столкновениях (для совместимости)
     CollisionBehavior wall_collision;
     CollisionBehavior body_collision;
     
@@ -26,13 +37,14 @@ typedef struct {
     int total_height;
 } GameSettings;
 
-// Запись рекорда - используем wchar_t для Unicode
+// Запись рекорда
 typedef struct {
-    wchar_t player_name[32];  // Теперь используем широкие символы
+    wchar_t player_name[32];
     int score;
     int snake_length;
     double game_time;
     time_t timestamp;
+    GameMode game_mode;  // Добавляем режим игры к рекорду
 } HighScore;
 
 // Конфигурация игры
@@ -48,5 +60,6 @@ int config_save(const GameConfig* config, const char* filename);
 void config_set_defaults(GameConfig* config);
 int config_add_highscore(GameConfig* config, const HighScore* score);
 void config_sort_highscores(GameConfig* config);
+const wchar_t* config_get_mode_name(GameMode mode);
 
 #endif

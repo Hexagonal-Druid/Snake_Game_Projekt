@@ -9,6 +9,7 @@
 #include "game.h"
 #include "render.h"
 #include "config.h"
+#include "ui.h"
 
 int main() {
     setlocale(LC_ALL, "");
@@ -28,6 +29,13 @@ int main() {
         return 1;
     }
 
+    // Инициализация цветов
+    game_init_colors();
+
+    // Показываем экран загрузки
+    ui_show_loading_screen();
+    usleep(800000); // Задержка для отображения экрана загрузки
+
     // Создание состояния игры
     GameState* game = game_create();
     if (!game) {
@@ -36,60 +44,109 @@ int main() {
         return 1;
     }
 
-    // Инициализация размеров, цветов и сетки
-    game_init_sizes(game);
-    game_init_colors();
-    game_init_grid(game);
-
-    // Создание окон
-    game->game_win = newwin(game->game_height, game->game_width, 0, 0);
-    if (game->info_width > 0) {
-        game->info_win = newwin(game->game_height, game->info_width, 0, game->game_width);
-    } else {
-        game->info_win = NULL;
-    }
-
-    // ОБНОВЛЕНИЕ: передаем настройку анимации при создании змейки
-    game->snake = snake_create(game->game_width / 2, game->game_height / 2, 
-                               game->config.settings.animate_snake);
-    if (!game->snake) {
-        game_destroy(game);
-        endwin();
-        printf("Не удалось создать змейку!\n");
-        return 1;
-    }
-
-    // Генерация яблок
-    game_generate_apples(game);
-
-    // Основной игровой цикл
-    while (!game->game_over) {
-        render_draw_all(game);
-        game_handle_input(game);
-        game_update(game);
-        usleep(game->speed);
-    }
-
-    // Сохранение рекорда если он достаточно высокий
-    if (game->score > 0) {
-        HighScore new_score = {
-            .score = game->score,
-            .snake_length = game->snake->length,
-            .game_time = game->game_time,
-            .timestamp = time(NULL)
-        };
-        // Используем wcscpy для широких строк
-        wcscpy(new_score.player_name, L"Игрок"); // В будущем можно запросить имя
+    int restart_game = 1;
+    
+    while (restart_game) {
+        restart_game = 0;
         
-        config_add_highscore(&game->config, &new_score);
-        config_save(&game->config, "settings.cfg");
+        // Инициализация размеров и сетки
+        game_init_sizes(game);
+        game_init_grid(game);
+
+        // Создание окон
+        game->game_win = newwin(game->game_height, game->game_width, 0, 0);
+        if (game->info_width > 0) {
+            game->info_win = newwin(game->game_height, game->info_width, 0, game->game_width);
+        } else {
+            game->info_win = NULL;
+        }
+
+        // Показываем главное меню
+        ui_show_main_menu(game);
+
+        // Если пользователь выбрал "Выход" в главном меню, то выходим
+        if (game->game_over) {
+            break;
+        }
+
+        // Инициализация змейки
+        if (game->snake) {
+            snake_destroy(game->snake);
+        }
+        game->snake = snake_create(game->game_width / 2, game->game_height / 2, 
+                                   game->config.settings.animate_snake);
+        if (!game->snake) {
+            game_destroy(game);
+            endwin();
+            printf("Не удалось создать змейку!\n");
+            return 1;
+        }
+
+        // Сброс состояния игры
+        if (game->apples) {
+            free(game->apples);
+            game->apples = NULL;
+        }
+        game->apple_count = 0;
+        game->score = 0;
+        game->game_over = 0;
+        game->paused = 0;
+        game->speed = game->config.settings.initial_speed;
+        game->game_time = 0;
+        game->last_update = 0;
+
+        // Генерация яблок
+        game_generate_apples(game);
+
+        // Основной игровой цикл
+        while (!game->game_over) {
+            render_draw_all(game);
+            game_handle_input(game);
+            
+            // Обработка паузы
+            if (game->paused) {
+                ui_show_pause_menu(game);
+                // Если игра завершена (пользователь выбрал выход), выходим из цикла
+                if (game->game_over) {
+                    // Если game_over = 1, но мы хотим перезапустить, устанавливаем флаг
+                    restart_game = 1;
+                    break;
+                }
+                game->paused = 0;
+                continue;
+            }
+            
+            game_update(game);
+            usleep(game->speed);
+        }
+
+        // Если игра завершилась (не по паузе), показываем экран завершения
+        if (!restart_game && game->score > 0) {
+            // Сохранение рекорда
+            HighScore new_score = {
+                .score = game->score,
+                .snake_length = game->snake->length,
+                .game_time = game->game_time,
+                .timestamp = time(NULL),
+                .game_mode = game->config.settings.game_mode
+            };
+            wcscpy(new_score.player_name, L"Игрок");
+            config_add_highscore(&game->config, &new_score);
+            config_save(&game->config, "settings.cfg");
+
+            // Показываем экран завершения игры
+            ui_show_game_over(game);
+            
+            // Если пользователь выбрал "Играть снова", перезапускаем игру
+            if (!game->game_over) {
+                restart_game = 1;
+            }
+        }
     }
 
     // Завершение
     game_destroy(game);
     endwin();
-
-    printf("Игра окончена! Ваш счёт: %d\n", game->score);
 
     return 0;
 }

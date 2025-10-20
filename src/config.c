@@ -3,11 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <wchar.h>
 
 void config_set_defaults(GameConfig* config) {
     if (!config) return;
     
     // Настройки по умолчанию
+    config->settings.game_mode = MODE_CLASSIC;
     config->settings.wall_collision = COLLISION_TELEPORT;
     config->settings.body_collision = COLLISION_STOP;
     config->settings.initial_speed = 100000;
@@ -69,7 +71,9 @@ int config_load(GameConfig* config, const char* filename) {
         while (value_end > value && isspace(*value_end)) *value_end-- = '\0';
         
         // Заполняем настройки
-        if (strcmp(key, "wall_collision") == 0) {
+        if (strcmp(key, "game_mode") == 0) {
+            config->settings.game_mode = atoi(value);
+        } else if (strcmp(key, "wall_collision") == 0) {
             config->settings.wall_collision = atoi(value);
         } else if (strcmp(key, "body_collision") == 0) {
             config->settings.body_collision = atoi(value);
@@ -109,6 +113,8 @@ int config_save(const GameConfig* config, const char* filename) {
     }
     
     fprintf(file, "# Настройки игры Змейка\n");
+    fprintf(file, "# Режимы игры: 0=классика, 1=обрезка хвоста, 2=сквозь стены, 3=сквозь тело\n");
+    fprintf(file, "game_mode=%d\n", config->settings.game_mode);
     fprintf(file, "# Поведение при столкновениях: 0=стоп, 1=телепорт, 2=обрезка, 3=прохождение\n");
     fprintf(file, "wall_collision=%d\n", config->settings.wall_collision);
     fprintf(file, "body_collision=%d\n", config->settings.body_collision);
@@ -131,29 +137,40 @@ int config_save(const GameConfig* config, const char* filename) {
 }
 
 int config_add_highscore(GameConfig* config, const HighScore* score) {
-    if (!config || !score || config->highscore_count >= 10) {
+    if (!config || !score) {
         return 0;
     }
     
-    // Добавляем новый рекорд
-    config->highscores[config->highscore_count] = *score;
-    config->highscore_count++;
+    // Если таблица рекордов не заполнена, просто добавляем
+    if (config->highscore_count < 10) {
+        config->highscores[config->highscore_count] = *score;
+        config->highscore_count++;
+    } else {
+        // Ищем наихудший рекорд
+        int worst_index = 0;
+        for (int i = 1; i < config->highscore_count; i++) {
+            if (config->highscores[i].score < config->highscores[worst_index].score) {
+                worst_index = i;
+            }
+        }
+        
+        // Заменяем наихудший рекорд, если новый лучше
+        if (score->score > config->highscores[worst_index].score) {
+            config->highscores[worst_index] = *score;
+        } else {
+            return 0; // Новый рекорд не достаточно высок
+        }
+    }
     
     // Сортируем рекорды
     config_sort_highscores(config);
-    
-    // Ограничиваем количество рекордов
-    if (config->highscore_count > 10) {
-        config->highscore_count = 10;
-    }
-    
     return 1;
 }
 
 void config_sort_highscores(GameConfig* config) {
     if (!config || config->highscore_count < 2) return;
     
-    // Простая пузырьковая сортировка по очкам
+    // Сортировка по очкам (по убыванию)
     for (int i = 0; i < config->highscore_count - 1; i++) {
         for (int j = 0; j < config->highscore_count - i - 1; j++) {
             if (config->highscores[j].score < config->highscores[j + 1].score) {
@@ -162,5 +179,15 @@ void config_sort_highscores(GameConfig* config) {
                 config->highscores[j + 1] = temp;
             }
         }
+    }
+}
+
+const wchar_t* config_get_mode_name(GameMode mode) {
+    switch (mode) {
+        case MODE_CLASSIC:      return L"Классика";
+        case MODE_CUT_TAIL:     return L"Обрезка хвоста";
+        case MODE_THROUGH_WALLS:return L"Сквозь стены";
+        case MODE_THROUGH_BODY: return L"Сквозь тело";
+        default:                return L"Неизвестно";
     }
 }

@@ -8,6 +8,29 @@
 // Глобальные константы
 const wchar_t* APPLE_SYMBOL = L"🍎";
 
+// В game.c добавляем функцию применения настроек режима
+static void game_apply_mode_settings(GameState* game) {
+    switch (game->config.settings.game_mode) {
+        case MODE_CLASSIC:
+            game->config.settings.wall_collision = COLLISION_TELEPORT;
+            game->config.settings.body_collision = COLLISION_STOP;
+            break;
+        case MODE_CUT_TAIL:
+            game->config.settings.wall_collision = COLLISION_TELEPORT;
+            game->config.settings.body_collision = COLLISION_CUT;
+            break;
+        case MODE_THROUGH_WALLS:
+            game->config.settings.wall_collision = COLLISION_PASS;
+            game->config.settings.body_collision = COLLISION_STOP;
+            break;
+        case MODE_THROUGH_BODY:
+            game->config.settings.wall_collision = COLLISION_TELEPORT;
+            game->config.settings.body_collision = COLLISION_PASS;
+            break;
+    }
+}
+
+// В game_create() добавляем вызов этой функции:
 GameState* game_create(void) {
     GameState* game = malloc(sizeof(GameState));
     if (!game) return NULL;
@@ -17,6 +40,9 @@ GameState* game_create(void) {
     
     // Загрузка конфигурации
     config_load(&game->config, "settings.cfg");
+    
+    // Применяем настройки режима
+    game_apply_mode_settings(game);
     
     // Применяем настройки из конфигурации
     game->info_width = game->config.settings.info_width;

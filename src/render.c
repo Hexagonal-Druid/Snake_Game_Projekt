@@ -32,6 +32,7 @@ void render_draw_borders(const GameState* game) {
     mvwaddwstr(game->game_win, game->game_height - 1, game->game_width - 1, L"┘");
 }
 
+// В render_draw_info_panel() добавляем отображение режима игры:
 void render_draw_info_panel(const GameState* game) {
     if (!game || !game->info_win || game->info_width == 0) return;
 
@@ -51,14 +52,35 @@ void render_draw_info_panel(const GameState* game) {
 
     // Текст информации
     mvwaddwstr(game->info_win, 0, 2, L"🐍 Змейка");
-    mvwprintw(game->info_win, 2, 2, "Очки: %d", game->score);
-    mvwprintw(game->info_win, 3, 2, "Длина: %d", game->snake->length);
-    mvwprintw(game->info_win, 4, 2, "Скорость: %d", 100 - (game->speed / 10000));
-    mvwprintw(game->info_win, 6, 2, "Управление:");
-    mvwprintw(game->info_win, 7, 2, "←↑↓→ - движение");
-    mvwprintw(game->info_win, 8, 2, "q - выход");
-    mvwprintw(game->info_win, 9, 2, "p - пауза");
-    mvwprintw(game->info_win, 11, 2, "Яблоки: 🍎");
+    
+    // Режим игры
+    const wchar_t* mode_name = config_get_mode_name(game->config.settings.game_mode);
+    mvwaddwstr(game->info_win, 1, 2, L"Режим:");
+    mvwaddwstr(game->info_win, 2, 2, mode_name);
+    
+    // Разделитель
+    mvwaddwstr(game->info_win, 4, 2, L"──────────");
+    
+    // Статистика
+    mvwprintw(game->info_win, 5, 2, "Очки: %d", game->score);
+    mvwprintw(game->info_win, 6, 2, "Длина: %d", game->snake->length);
+    mvwprintw(game->info_win, 7, 2, "Скорость: %d", 100 - (game->speed / 1000));
+    
+    // Время игры
+    int minutes = (int)game->game_time / 60;
+    int seconds = (int)game->game_time % 60;
+    mvwprintw(game->info_win, 8, 2, "Время: %02d:%02d", minutes, seconds);
+    
+    // Разделитель
+    mvwaddwstr(game->info_win, 10, 2, L"──────────");
+    
+    mvwprintw(game->info_win, 11, 2, "Управление:");
+    mvwprintw(game->info_win, 12, 2, "←↑↓→ - движение");
+    mvwprintw(game->info_win, 13, 2, "p - пауза");
+    mvwprintw(game->info_win, 14, 2, "q - выход");
+    
+    mvwprintw(game->info_win, 16, 2, "Яблоки: 🍎");
+    mvwprintw(game->info_win, 17, 2, "Змейка: ●");
 
     wattroff(game->info_win, COLOR_PAIR(9));
 }
