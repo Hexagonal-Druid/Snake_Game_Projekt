@@ -5,6 +5,7 @@
 
 // Константы для отрисовки
 extern const wchar_t BORDER_PIPES[];
+extern const wchar_t BORDER_SYMBOLS[];
 
 // Функции отрисовки
 void render_draw_borders(const GameState* game);

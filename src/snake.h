@@ -17,6 +17,7 @@ typedef struct {
     int head;
     int tail;  
     int length;
+    int growth;
     Direction direction;
 } Snake;
 

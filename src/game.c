@@ -6,7 +6,6 @@
 
 // Глобальные константы
 const wchar_t* APPLE_SYMBOL = L"🍎";
-const wchar_t BORDER_SYMBOLS[] = L" ─│┌┐└┘";
 
 GameState* game_create(void) {
     GameState* game = malloc(sizeof(GameState));

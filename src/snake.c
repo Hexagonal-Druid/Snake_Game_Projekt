@@ -27,6 +27,7 @@ Snake* snake_create(int start_x, int start_y) {
     snake->head = 2;
     snake->tail = 0;
     snake->length = 3;
+    snake->growth = 0;
     snake->direction = DIR_RIGHT;
     
     return snake;
@@ -100,14 +101,19 @@ int snake_move(Snake* snake, int game_width, int game_height) {
     snake->head = new_head_idx;
     
     // Удаление хвоста (если не растём)
-    snake->tail = (snake->tail + 1) % snake->capacity;
+    if (snake->growth) {
+        snake->length++;
+        snake->growth--;
+    } else {
+        snake->tail = (snake->tail + 1) % snake->capacity;
+    }
     
     return 1;
 }
 
 void snake_grow(Snake* snake) {
     if (snake) {
-        snake->length++;
+        snake->growth++;
         // Хвост не удаляется в следующем движении
     }
 }

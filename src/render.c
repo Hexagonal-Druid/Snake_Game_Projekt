@@ -7,6 +7,9 @@ const wchar_t BORDER_PIPES[16] = {
     L'═', L'╚', L'╔', L'╠', L'═', L'╩', L'╦', L'╬'
 };
 
+// Таблица символов для рамки игрового поля
+const wchar_t BORDER_SYMBOLS[] = L" ─│┌┐└┘";
+
 void render_draw_borders(const GameState* game) {
     if (!game || !game->game_win) return;
 

@@ -38,6 +38,9 @@ typedef struct {
     CellBuffer** game_grid;
 } GameState;
 
+// Объявления констант (extern)
+extern const wchar_t* APPLE_SYMBOL;
+
 // Функции управления игрой
 GameState* game_create(void);
 void game_destroy(GameState* game);
