@@ -32,7 +32,6 @@ void render_draw_borders(const GameState* game) {
     mvwaddwstr(game->game_win, game->game_height - 1, game->game_width - 1, L"┘");
 }
 
-// В render_draw_info_panel() добавляем отображение режима игры:
 void render_draw_info_panel(const GameState* game) {
     if (!game || !game->info_win || game->info_width == 0) return;
 
@@ -53,34 +52,59 @@ void render_draw_info_panel(const GameState* game) {
     // Текст информации
     mvwaddwstr(game->info_win, 0, 2, L"🐍 Змейка");
     
-    // Режим игры
+    // Режим игры (теперь только информационный)
     const wchar_t* mode_name = config_get_mode_name(game->config.settings.game_mode);
     mvwaddwstr(game->info_win, 1, 2, L"Режим:");
     mvwaddwstr(game->info_win, 2, 2, mode_name);
     
+    // Настройки столкновений (ДОБАВЛЕНО - показываем текущие настройки)
+    wchar_t wall_behavior[32];
+    wchar_t body_behavior[32];
+    
+    switch (game->config.settings.wall_collision) {
+        case COLLISION_STOP: wcscpy(wall_behavior, L"Стоп"); break;
+        case COLLISION_TELEPORT: wcscpy(wall_behavior, L"Телепорт"); break;
+        case COLLISION_CUT: wcscpy(wall_behavior, L"Обрезка"); break;
+        case COLLISION_PASS: wcscpy(wall_behavior, L"Проход"); break;
+        default: wcscpy(wall_behavior, L"Неизв"); break;
+    }
+    
+    switch (game->config.settings.body_collision) {
+        case COLLISION_STOP: wcscpy(body_behavior, L"Стоп"); break;
+        case COLLISION_TELEPORT: wcscpy(body_behavior, L"Телепорт"); break;
+        case COLLISION_CUT: wcscpy(body_behavior, L"Обрезка"); break;
+        case COLLISION_PASS: wcscpy(body_behavior, L"Проход"); break;
+        default: wcscpy(body_behavior, L"Неизв"); break;
+    }
+    
+    mvwaddwstr(game->info_win, 3, 2, L"Стены:");
+    mvwaddwstr(game->info_win, 4, 2, wall_behavior);
+    mvwaddwstr(game->info_win, 5, 2, L"Тело:");
+    mvwaddwstr(game->info_win, 6, 2, body_behavior);
+    
     // Разделитель
-    mvwaddwstr(game->info_win, 4, 2, L"──────────");
+    mvwaddwstr(game->info_win, 7, 2, L"──────────");
     
     // Статистика
-    mvwprintw(game->info_win, 5, 2, "Очки: %d", game->score);
-    mvwprintw(game->info_win, 6, 2, "Длина: %d", game->snake->length);
-    mvwprintw(game->info_win, 7, 2, "Скорость: %d", 100 - (game->speed / 1000));
+    mvwprintw(game->info_win, 8, 2, "Очки: %d", game->score);
+    mvwprintw(game->info_win, 9, 2, "Длина: %d", game->snake->length);
+    mvwprintw(game->info_win, 10, 2, "Скорость: %d", 100 - (game->speed / 1000));
     
     // Время игры
     int minutes = (int)game->game_time / 60;
     int seconds = (int)game->game_time % 60;
-    mvwprintw(game->info_win, 8, 2, "Время: %02d:%02d", minutes, seconds);
+    mvwprintw(game->info_win, 11, 2, "Время: %02d:%02d", minutes, seconds);
     
     // Разделитель
-    mvwaddwstr(game->info_win, 10, 2, L"──────────");
+    mvwaddwstr(game->info_win, 12, 2, L"──────────");
     
-    mvwprintw(game->info_win, 11, 2, "Управление:");
-    mvwprintw(game->info_win, 12, 2, "←↑↓→ - движение");
-    mvwprintw(game->info_win, 13, 2, "p - пауза");
-    mvwprintw(game->info_win, 14, 2, "q - выход");
+    mvwprintw(game->info_win, 13, 2, "Управление:");
+    mvwprintw(game->info_win, 14, 2, "←↑↓→ - движение");
+    mvwprintw(game->info_win, 15, 2, "p - пауза");
+    mvwprintw(game->info_win, 16, 2, "q - выход");
     
-    mvwprintw(game->info_win, 16, 2, "Яблоки: 🍎");
-    mvwprintw(game->info_win, 17, 2, "Змейка: ●");
+    mvwprintw(game->info_win, 18, 2, "Яблоки: 🍎");
+    mvwprintw(game->info_win, 19, 2, "Змейка: ●");
 
     wattroff(game->info_win, COLOR_PAIR(9));
 }

@@ -5,7 +5,7 @@
 #include <ctype.h>
 #include <wchar.h>
 
-// Функция для создания файла настроек по умолчанию, если он не существует
+// Добавляем функцию создания файла настроек по умолчанию
 void config_create_default_if_missing(const char* filename) {
     FILE* file = fopen(filename, "r");
     if (file) {

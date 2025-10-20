@@ -8,7 +8,8 @@
 // Глобальные константы
 const wchar_t* APPLE_SYMBOL = L"🍎";
 
-// В game.c добавляем функцию применения настроек режима
+// УДАЛЯЕМ функцию game_apply_mode_settings - она перезаписывает настройки из файла
+/*
 static void game_apply_mode_settings(GameState* game) {
     switch (game->config.settings.game_mode) {
         case MODE_CLASSIC:
@@ -29,6 +30,7 @@ static void game_apply_mode_settings(GameState* game) {
             break;
     }
 }
+*/
 
 GameState* game_create(void) {
     GameState* game = malloc(sizeof(GameState));
@@ -43,8 +45,8 @@ GameState* game_create(void) {
     // Загрузка конфигурации
     config_load(&game->config, "settings.cfg");
     
-    // Применяем настройки режима
-    game_apply_mode_settings(game);
+    // УДАЛЯЕМ этот вызов - он перезаписывает настройки из файла
+    // game_apply_mode_settings(game);
     
     // Применяем настройки из конфигурации
     game->info_width = game->config.settings.info_width;

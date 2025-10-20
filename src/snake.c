@@ -55,7 +55,7 @@ void snake_set_direction(Snake* snake, Direction new_direction) {
     snake->direction = new_direction;
 }
 
-// ОБНОВЛЕННАЯ ФУНКЦИЯ - добавлены параметры поведения при столкновениях
+// УЛУЧШЕННАЯ ФУНКЦИЯ: более надежная обработка столкновений
 int snake_move(Snake* snake, int game_width, int game_height,
                CollisionBehavior wall_behavior, CollisionBehavior body_behavior) {
     if (!snake || snake->length == 0) return 0;
@@ -71,8 +71,11 @@ int snake_move(Snake* snake, int game_width, int game_height,
     }
     
     // Обработка столкновения со стенами
+    int wall_collision = 0;
     if (new_head.x < 0 || new_head.x >= game_width || 
         new_head.y < 0 || new_head.y >= game_height) {
+        
+        wall_collision = 1;
         
         switch (wall_behavior) {
             case COLLISION_STOP:
@@ -97,12 +100,22 @@ int snake_move(Snake* snake, int game_width, int game_height,
                 
             case COLLISION_PASS:
                 // Прохождение сквозь стены - ничего не делаем
+                // Голова может выйти за границы, это нормально
+                break;
+                
+            default:
+                // По умолчанию - телепортация
+                if (new_head.x < 0) new_head.x = game_width - 1;
+                else if (new_head.x >= game_width) new_head.x = 0;
+                if (new_head.y < 0) new_head.y = game_height - 1;
+                else if (new_head.y >= game_height) new_head.y = 0;
                 break;
         }
     }
     
     // Обработка столкновения с телом
-    if (snake_check_collision(snake, new_head.x, new_head.y)) {
+    int body_collision = snake_check_collision(snake, new_head.x, new_head.y);
+    if (body_collision) {
         switch (body_behavior) {
             case COLLISION_STOP:
                 return 0; // Столкновение с телом - конец игры
@@ -128,7 +141,12 @@ int snake_move(Snake* snake, int game_width, int game_height,
                 
             case COLLISION_PASS:
                 // Прохождение сквозь тело - ничего не делаем
+                // Позволяем змейке проходить сквозь себя
                 break;
+                
+            default:
+                // По умолчанию - остановка
+                return 0;
         }
     }
     
