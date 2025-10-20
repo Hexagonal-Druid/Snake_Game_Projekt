@@ -254,7 +254,7 @@ void game_update_grid(GameState* game) {
     }
 }
 
-// ИСПРАВЛЕННАЯ ФУНКЦИЯ - используем настройки из config
+// ОБНОВЛЕННАЯ ФУНКЦИЯ: используем свойство змейки вместо свойства игры
 void game_update_snake_graphics(GameState* game) {
     if (!game || !game->snake || game->snake->length < 1) return;
     
@@ -263,8 +263,8 @@ void game_update_snake_graphics(GameState* game) {
     // Обновление головы
     game->snake->segments[game->snake->head].symbol[0] = *SNAKE_HEAD_SYMBOLS[game->snake->direction];
     
-    // Используем настройки анимации из конфигурации
-    if (game->config.settings.animate_snake) {
+    // ИСПРАВЛЕНИЕ: используем свойство змейки вместо настройки конфигурации
+    if (game->snake->animate_colourful) {
         for (int i = 0; i < game->snake->length; i++) {
             int idx = (game->snake->tail + i) % game->snake->capacity;
             game->snake->segments[idx].color_pair = (i % 8) + 1;

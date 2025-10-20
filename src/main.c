@@ -49,8 +49,9 @@ int main() {
         game->info_win = NULL;
     }
 
-    // Инициализация змейки
-    game->snake = snake_create(game->game_width / 2, game->game_height / 2);
+    // ОБНОВЛЕНИЕ: передаем настройку анимации при создании змейки
+    game->snake = snake_create(game->game_width / 2, game->game_height / 2, 
+                               game->config.settings.animate_snake);
     if (!game->snake) {
         game_destroy(game);
         endwin();

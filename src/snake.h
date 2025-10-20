@@ -19,10 +19,11 @@ typedef struct {
     int length;
     int growth;
     Direction direction;
+    int animate_colourful;  // ПЕРЕНЕСЕНО: индивидуальное свойство змейки
 } Snake;
 
 // Функции управления змейкой
-Snake* snake_create(int start_x, int start_y);
+Snake* snake_create(int start_x, int start_y, int animate_colourful);
 void snake_destroy(Snake* snake);
 void snake_set_direction(Snake* snake, Direction new_direction);
 int snake_move(Snake* snake, int game_width, int game_height, 

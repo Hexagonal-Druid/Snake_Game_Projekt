@@ -5,7 +5,8 @@
 // Глобальные константы для головы змейки
 const wchar_t* SNAKE_HEAD_SYMBOLS[] = {L"▶", L"▼", L"◀", L"▲"};
 
-Snake* snake_create(int start_x, int start_y) {
+// ОБНОВЛЕННАЯ ФУНКЦИЯ: добавляем параметр animate_colourful
+Snake* snake_create(int start_x, int start_y, int animate_colourful) {
     Snake* snake = malloc(sizeof(Snake));
     if (!snake) return NULL;
     
@@ -29,6 +30,7 @@ Snake* snake_create(int start_x, int start_y) {
     snake->length = 3;
     snake->growth = 0;
     snake->direction = DIR_RIGHT;
+    snake->animate_colourful = animate_colourful;  // Устанавливаем свойство анимации
     
     return snake;
 }
